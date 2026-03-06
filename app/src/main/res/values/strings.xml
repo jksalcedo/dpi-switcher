@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">DPI Switcher</string>
+    <string name="accessibility_service_description">Monitors foreground app changes to automatically switch display density and resolution for selected apps.</string>
+    <string name="select_apps">Select Apps</string>
+    <string name="service_active">Service Active</string>
+    <string name="service_inactive">Service Inactive</string>
+    <string name="open_accessibility_settings">Open Accessibility Settings</string>
+    <string name="tablet_dpi">Tablet DPI</string>
+    <string name="tablet_width">Width (px)</string>
+    <string name="tablet_height">Height (px)</string>
+    <string name="target_apps">Target Apps</string>
+    <string name="no_apps_selected">No apps selected</string>
+    <string name="device_default_dpi">Device Default DPI</string>
+</resources>
