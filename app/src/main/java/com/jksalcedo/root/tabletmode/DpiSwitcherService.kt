@@ -31,13 +31,25 @@ class DpiSwitcherService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == this.packageName || packageName == "android") return
+        if (packageName == this.packageName || packageName in IGNORED_PACKAGES) return
 
         if (packageName in prefs.targetPackages) {
             applyTabletMetrics()
         } else {
             applyPhoneMetrics()
         }
+    }
+
+    companion object {
+        private const val TAG = "DpiSwitcher"
+
+        private val IGNORED_PACKAGES = setOf(
+            "android",
+            "com.android.systemui",
+            "com.android.permissioncontroller",
+            "com.google.android.inputmethod.latin",
+            "com.google.android.permissioncontroller"
+        )
     }
 
     private fun applyTabletMetrics() {
@@ -51,7 +63,8 @@ class DpiSwitcherService : AccessibilityService() {
 
     private fun applyPhoneMetrics() {
         if (!isTabletMode) return
-        exec("wm density reset")
+        val phoneDensity = prefs.targetPhoneDensity
+        exec("wm density $phoneDensity")
         isTabletMode = false
         Log.d(TAG, "Reset to phone metrics")
     }
@@ -72,9 +85,5 @@ class DpiSwitcherService : AccessibilityService() {
             exec("wm density reset")
             isTabletMode = false
         }
-    }
-
-    companion object {
-        private const val TAG = "DpiSwitcher"
     }
 }

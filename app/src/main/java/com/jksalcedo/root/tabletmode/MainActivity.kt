@@ -6,15 +6,40 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -83,10 +108,16 @@ fun MainScreen(prefs: DpiPreferences, deviceDpi: Int, physicalWidthPx: Int) {
     var hasRoot by remember { mutableStateOf<Boolean?>(null) }
 
     var targetSwDp by remember { mutableStateOf(prefs.targetSmallestWidthDp.toString()) }
+    var phoneDensity by remember { mutableStateOf(prefs.targetPhoneDensity.toString()) }
     var targetPackages by remember { mutableStateOf(prefs.targetPackages) }
+    var useDeviceDefault by remember { mutableStateOf(false) }
 
     val calculatedDensity = targetSwDp.toIntOrNull()?.let { sw ->
         if (sw > 0) physicalWidthPx * 160 / sw else null
+    }
+
+    val calculatedPhoneDensity = phoneDensity.toIntOrNull()?.let { pd ->
+        if (pd > 0) physicalWidthPx * 160 / pd else null
     }
 
     LaunchedEffect(Unit) {
@@ -128,7 +159,7 @@ fun MainScreen(prefs: DpiPreferences, deviceDpi: Int, physicalWidthPx: Int) {
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "⚠ Root Access Required",
+                            "Root Access Required",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -177,15 +208,12 @@ fun MainScreen(prefs: DpiPreferences, deviceDpi: Int, physicalWidthPx: Int) {
                 }
             }
 
-            // Smallest width setting
+            // Tablet metrics
             Text("Tablet Metrics", style = MaterialTheme.typography.titleSmall)
 
             OutlinedTextField(
                 value = targetSwDp,
-                onValueChange = {
-                    targetSwDp = it
-                    it.toIntOrNull()?.let { v -> prefs.targetSmallestWidthDp = v }
-                },
+                onValueChange = { targetSwDp = it },
                 label = { Text("Smallest Width (dp)") },
                 supportingText = {
                     if (calculatedDensity != null) {
@@ -196,6 +224,53 @@ fun MainScreen(prefs: DpiPreferences, deviceDpi: Int, physicalWidthPx: Int) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Phone metrics
+            Text("Phone Metrics", style = MaterialTheme.typography.titleSmall)
+
+            OutlinedTextField(
+                value = phoneDensity,
+                onValueChange = { phoneDensity = it },
+                label = { Text("Smallest Width (dp)") },
+                supportingText = {
+                    if (calculatedPhoneDensity != null) {
+                        Text("Will set density to $calculatedPhoneDensity (from ${physicalWidthPx}px)")
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                enabled = !useDeviceDefault,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = useDeviceDefault,
+                    onCheckedChange = {
+                        useDeviceDefault = it
+                        if (it) phoneDensity = deviceDpi.toString()
+                    }
+                )
+                Text("Use device default")
+            }
+
+            // Apply button
+            Button(
+                onClick = {
+                    targetSwDp.toIntOrNull()?.let { prefs.targetSmallestWidthDp = it }
+                    phoneDensity.toIntOrNull()?.let { pd ->
+                        prefs.targetPhoneDensity = pd
+                        val density = physicalWidthPx * 160 / pd
+                        try {
+                            Runtime.getRuntime().exec(arrayOf("su", "-c", "wm density $density"))
+                        } catch (_: Exception) { }
+                    }
+                    Toast.makeText(context, "Settings applied", Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Apply")
+            }
 
             HorizontalDivider()
 
